@@ -86,10 +86,13 @@ body.dark #${MENU} .ttmt-item:hover { background-color: rgba(255,255,255,.1); }
         const chip = document.getElementById(CHIP);
         if (!chip) return;
         const current = collect().find(i => i.value === currentValue());
+        const text = current?.label ?? '模型目标';
         const label = chip.querySelector('.ttmt-chip-label');
-        if (label) label.textContent = current?.label ?? '模型目标';
-        chip.title = current ? `当前模型目标：${current.label}` : '选择模型目标';
-        chip.style.opacity = current ? '' : '.75';
+        if (label && label.textContent !== text) label.textContent = text;
+        const title = current ? `当前模型目标：${current.label}` : '选择模型目标';
+        if (chip.title !== title) chip.title = title;
+        const opacity = current ? '' : '.75';
+        if (chip.style.opacity !== opacity) chip.style.opacity = opacity;
     }
 
     function apply(value) {
@@ -237,38 +240,61 @@ body.dark #${MENU} .ttmt-item:hover { background-color: rgba(255,255,255,.1); }
         if (!chip) chip = createChip();
         if (chip.parentElement !== target) target.append(chip);
 
-        chip.classList.toggle('ttmt-inbar', Boolean(host));
+        const inBar = Boolean(host);
+        if (chip.classList.contains('ttmt-inbar') !== inBar) chip.classList.toggle('ttmt-inbar', inBar);
         syncChip();
     }
 
+    function onRealChange() {
+        syncChip();
+        const menu = document.getElementById(MENU);
+        if (!menu) return;
+        const current = currentValue();
+        for (const row of menu.querySelectorAll('.ttmt-item')) {
+            row.classList.toggle('ttmt-current', row.dataset.value === current);
+        }
+    }
+
+    let mo = null;
+    let queued = false;
+
+    // 只看直接子级：QR 栏增删、按钮被顶掉。不进 subtree，避开输入区的高频变化。
+    function watch() {
+        if (!mo) return;
+        const form = document.querySelector('#send_form');
+        if (form) mo.observe(form, { childList: true, subtree: false });
+        const bar = document.querySelector('#qr--bar');
+        if (bar) mo.observe(bar, { childList: true, subtree: false });
+    }
+
+    function schedule() {
+        if (queued) return;
+        queued = true;
+        mo.disconnect();
+        setTimeout(() => {
+            queued = false;
+            ensureChip();
+            watch();
+        }, 16);
+    }
+
     function start() {
+        mo = new MutationObserver(schedule);
+        document.addEventListener('change', (evt) => {
+            if (evt.target instanceof HTMLSelectElement && evt.target.id === 'connection_profiles') onRealChange();
+        }, true);
+
         ensureChip();
+        watch();
 
-        realSelect()?.addEventListener('change', () => {
-            syncChip();
-            const menu = document.getElementById(MENU);
-            if (!menu) return;
-            const current = currentValue();
-            for (const row of menu.querySelectorAll('.ttmt-item')) {
-                row.classList.toggle('ttmt-current', row.dataset.value === current);
-            }
-        });
-
-        // QR 栏重建后把按钮放回去
-        const sendForm = document.querySelector('#send_form');
-        if (sendForm) {
-            new MutationObserver(() => ensureChip()).observe(sendForm, { childList: true, subtree: true });
-        }
-
-        // 启动时面板可能还没渲染
-        if (!realSelect()) {
-            let tries = 0;
-            const timer = setInterval(() => {
-                tries++;
-                ensureChip();
-                if (realSelect() || tries > 40) clearInterval(timer);
-            }, 500);
-        }
+        // 宿主可能晚于扩展挂载 send_form，20 秒内补挂
+        let tries = 0;
+        const timer = setInterval(() => {
+            tries++;
+            if (!document.getElementById(CHIP)) ensureChip();
+            watch();
+            if (document.getElementById(CHIP) || tries > 40) clearInterval(timer);
+        }, 500);
     }
 
     if (document.readyState === 'loading') {
