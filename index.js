@@ -1,12 +1,6 @@
 /*
- * 模型目标快切 / Model Target Quick Switch
- *
- * 在输入框上方那一排（默认就是「柏宝书」那条 QR 栏）右侧加一个小按钮，
- * 和柏宝书并排；点开是贴着按钮的自定义菜单（不是原生 <select>，
- * 所以不会整屏弹出、也不会闪）。菜单只列 Connection Manager 的「模型目标」，
- * 不含连接配置和 <None>。选中即应用：给 #connection_profiles 赋值并派发 change，
- * 与手动在「API 连接」面板里选择完全同一条路径。
- * 找不到 QR 栏时（没装柏宝书之类）自动退回到自己的一行（order:20，紧跟输入框之上）。
+ * 模型目标快切
+ * 输入框上方 QR 栏右侧的小按钮，点开切换 Connection Manager 的模型目标。
  */
 
 (() => {
@@ -71,7 +65,6 @@ body.dark #${MENU} .ttmt-item:hover { background-color: rgba(255,255,255,.1); }
         else console.info('[模型目标快切]', text);
     };
 
-    /** 只取 #connection_profiles 里的模型目标选项 */
     function collect() {
         const real = realSelect();
         if (!real) return [];
@@ -110,8 +103,6 @@ body.dark #${MENU} .ttmt-item:hover { background-color: rgba(255,255,255,.1); }
         real.value = value;
         real.dispatchEvent(new Event('change'));
     }
-
-    // ---- 菜单 ----
 
     let cleanup = null;
 
@@ -178,7 +169,7 @@ body.dark #${MENU} .ttmt-item:hover { background-color: rgba(255,255,255,.1); }
         document.body.append(menu);
         place(menu, chip);
 
-        // 只认「点外面」和 Esc；不监听 scroll（输入框附近任何滚动都会误关）
+        // 不监听 scroll：输入框附近任何滚动都会误关
         const outside = (evt) => {
             const m = document.getElementById(MENU);
             if (!m || m.contains(evt.target) || chip.contains(evt.target)) return;
@@ -197,9 +188,6 @@ body.dark #${MENU} .ttmt-item:hover { background-color: rgba(255,255,255,.1); }
         cleanup = { outside, key, viewport };
     }
 
-    // ---- 按钮：优先和「柏宝书」那排并排 ----
-
-    /** 输入框上方那排 QR 栏（柏宝书就在里面） */
     function hostRow() {
         return document.querySelector('#send_form > #qr--bar > .qr--buttons')
             ?? document.querySelector('#send_form > #qr--bar');
@@ -266,13 +254,13 @@ body.dark #${MENU} .ttmt-item:hover { background-color: rgba(255,255,255,.1); }
             }
         });
 
-        // QR 栏或输入区被重建时，把按钮放回去
+        // QR 栏重建后把按钮放回去
         const sendForm = document.querySelector('#send_form');
         if (sendForm) {
             new MutationObserver(() => ensureChip()).observe(sendForm, { childList: true, subtree: true });
         }
 
-        // 启动时「API 连接」面板可能还没渲染出来
+        // 启动时面板可能还没渲染
         if (!realSelect()) {
             let tries = 0;
             const timer = setInterval(() => {
