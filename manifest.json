@@ -1,0 +1,10 @@
+{
+  "display_name": "模型目标快切",
+  "loading_order": 100,
+  "requires": [],
+  "optional": [],
+  "js": "index.js",
+  "author": "TauriTavern user",
+  "version": "1.1.0",
+  "homePage": ""
+}
