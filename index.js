@@ -1,6 +1,6 @@
 /*
  * 模型目标快切
- * 输入框上方 QR 栏右侧的小按钮，点开切换 Connection Manager 的模型目标。
+ * 输入框上方 QR 栏右侧的小按钮，点开切换 Connection Manager 的模型目标与思考强度。
  */
 
 (() => {
@@ -22,6 +22,11 @@
 #${CHIP}:hover { background-color: rgba(255, 255, 255, .95); }
 #${CHIP}.ttmt-inbar { margin-left: auto; align-self: center; max-width: calc(100% - 92px); }
 #${CHIP} .ttmt-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#${CHIP} .ttmt-chip-effort {
+    flex: 0 0 auto; padding: 2px 5px; border-radius: 5px;
+    background-color: rgba(116, 116, 128, .14); font-size: 10.5px; opacity: .85;
+}
+#${CHIP} .ttmt-chip-effort[hidden] { display: none; }
 #${CHIP} .ttmt-caret { flex: 0 0 auto; opacity: .45; font-size: 10px; }
 #${MENU} {
     position: fixed; z-index: 30000; box-sizing: border-box;
@@ -39,11 +44,34 @@
 #${MENU} .ttmt-check { flex: 0 0 14px; width: 14px; opacity: 0; color: rgb(0, 98, 204); }
 #${MENU} .ttmt-item.ttmt-current { font-weight: 600; background-color: rgba(116, 116, 128, .08); }
 #${MENU} .ttmt-item.ttmt-current .ttmt-check { opacity: 1; }
+#${MENU} .ttmt-efforts { display: flex; gap: 3px; padding: 0 5px 6px; }
+#${MENU} .ttmt-effort {
+    flex: 1 1 0; min-width: 0; padding: 7px 0; border-radius: 7px; text-align: center;
+    background-color: rgba(116, 116, 128, .10); font-size: 11.5px; line-height: 1;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+#${MENU} .ttmt-effort.ttmt-on { background-color: rgba(0, 98, 204, .14); color: rgb(0, 98, 204); font-weight: 600; }
+#${MENU} .ttmt-sep { height: 1px; margin: 2px 8px 4px; background-color: rgba(60, 60, 67, .12); }
 body.dark #${CHIP} { border-color: rgba(255,255,255,.16); background-color: rgba(44,44,50,.8); color: rgba(255,255,255,.9); }
+body.dark #${CHIP} .ttmt-chip-effort { background-color: rgba(255,255,255,.14); }
 body.dark #${MENU} { background-color: rgba(32,32,38,.95); color: rgba(255,255,255,.92); }
 body.dark #${MENU} .ttmt-head { color: rgba(255,255,255,.55); }
 body.dark #${MENU} .ttmt-item:hover { background-color: rgba(255,255,255,.1); }
+body.dark #${MENU} .ttmt-effort { background-color: rgba(255,255,255,.08); }
+body.dark #${MENU} .ttmt-effort.ttmt-on { background-color: rgba(10, 132, 255, .22); color: rgb(10, 132, 255); }
+body.dark #${MENU} .ttmt-sep { background-color: rgba(255,255,255,.14); }
 `;
+
+    const EFFORT_ZH = {
+        auto: '自动',
+        min: '最低',
+        low: '低',
+        medium: '中',
+        high: '高',
+        xhigh: '极高',
+        max: '最高',
+    };
 
     const ctx = () => {
         try {
@@ -54,6 +82,7 @@ body.dark #${MENU} .ttmt-item:hover { background-color: rgba(255,255,255,.1); }
     };
 
     const realSelect = () => document.querySelector('#connection_profiles');
+    const effortSelect = () => document.getElementById('openai_reasoning_effort');
 
     const modelTargets = () => {
         const cm = ctx()?.extensionSettings?.connectionManager;
@@ -80,17 +109,40 @@ body.dark #${MENU} .ttmt-item:hover { background-color: rgba(255,255,255,.1); }
         return items;
     }
 
+    function effortOptions() {
+        const sel = effortSelect();
+        if (!sel) return [];
+        return [...sel.options].map(o => ({
+            value: o.value,
+            label: EFFORT_ZH[o.value] ?? o.textContent.trim(),
+        }));
+    }
+
+    const effortLabel = (value) => EFFORT_ZH[value] ?? (value || '');
+
     const currentValue = () => realSelect()?.value ?? '';
 
     function syncChip() {
         const chip = document.getElementById(CHIP);
         if (!chip) return;
+
         const current = collect().find(i => i.value === currentValue());
         const text = current?.label ?? '模型目标';
         const label = chip.querySelector('.ttmt-chip-label');
         if (label && label.textContent !== text) label.textContent = text;
+
         const title = current ? `当前模型目标：${current.label}` : '选择模型目标';
         if (chip.title !== title) chip.title = title;
+
+        const effortSel = effortSelect();
+        const badge = chip.querySelector('.ttmt-chip-effort');
+        if (badge) {
+            const show = Boolean(effortSel);
+            if (badge.hidden !== !show) badge.hidden = !show;
+            const effortText = show ? effortLabel(effortSel.value) : '';
+            if (badge.textContent !== effortText) badge.textContent = effortText;
+        }
+
         const opacity = current ? '' : '.75';
         if (chip.style.opacity !== opacity) chip.style.opacity = opacity;
     }
@@ -105,6 +157,13 @@ body.dark #${MENU} .ttmt-item:hover { background-color: rgba(255,255,255,.1); }
         if (!option) return;
         real.value = value;
         real.dispatchEvent(new Event('change'));
+    }
+
+    function applyEffort(value) {
+        const sel = effortSelect();
+        if (!sel) return;
+        sel.value = value;
+        sel.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
     let cleanup = null;
@@ -137,10 +196,42 @@ body.dark #${MENU} .ttmt-item:hover { background-color: rgba(255,255,255,.1); }
         const chip = document.getElementById(CHIP);
         if (!chip) return;
 
-        const items = collect();
         const menu = document.createElement('div');
         menu.id = MENU;
 
+        const efforts = effortOptions();
+        if (efforts.length) {
+            const effortHead = document.createElement('div');
+            effortHead.className = 'ttmt-head';
+            effortHead.textContent = '思考强度';
+            menu.append(effortHead);
+
+            const wrap = document.createElement('div');
+            wrap.className = 'ttmt-efforts';
+
+            const effortCur = effortSelect()?.value;
+            for (const item of efforts) {
+                const btn = document.createElement('div');
+                btn.className = 'ttmt-effort' + (item.value === effortCur ? ' ttmt-on' : '');
+                btn.textContent = item.label;
+                btn.title = item.label;
+                btn.addEventListener('click', (evt) => {
+                    evt.preventDefault();
+                    evt.stopPropagation();
+                    applyEffort(item.value);
+                    closeMenu();
+                    syncChip();
+                });
+                wrap.append(btn);
+            }
+            menu.append(wrap);
+
+            const sep = document.createElement('div');
+            sep.className = 'ttmt-sep';
+            menu.append(sep);
+        }
+
+        const items = collect();
         const head = document.createElement('div');
         head.className = 'ttmt-head';
         head.textContent = items.length ? `模型目标（${items.length}）` : '还没有模型目标';
@@ -219,7 +310,7 @@ body.dark #${MENU} .ttmt-item:hover { background-color: rgba(255,255,255,.1); }
         const chip = document.createElement('button');
         chip.id = CHIP;
         chip.type = 'button';
-        chip.innerHTML = '<span class="ttmt-chip-label"></span><i class="ttmt-caret fa-solid fa-chevron-up"></i>';
+        chip.innerHTML = '<span class="ttmt-chip-label"></span><span class="ttmt-chip-effort" hidden></span><i class="ttmt-caret fa-solid fa-chevron-up"></i>';
         chip.addEventListener('click', (evt) => {
             evt.preventDefault();
             evt.stopPropagation();
@@ -280,8 +371,14 @@ body.dark #${MENU} .ttmt-item:hover { background-color: rgba(255,255,255,.1); }
 
     function start() {
         mo = new MutationObserver(schedule);
+
         document.addEventListener('change', (evt) => {
             if (evt.target instanceof HTMLSelectElement && evt.target.id === 'connection_profiles') onRealChange();
+        }, true);
+
+        // 用户在设置面板里改思考强度时，同步 chip 徽章
+        document.addEventListener('input', (evt) => {
+            if (evt.target instanceof HTMLSelectElement && evt.target.id === 'openai_reasoning_effort') syncChip();
         }, true);
 
         ensureChip();
