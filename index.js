@@ -7,6 +7,7 @@
     const BAR = 'ttmt-bar';
     const CHIP = 'ttmt-chip';
     const MENU = 'ttmt-menu';
+    const PICKER = 'ttmt-picker';
     const STYLE = 'ttmt-style';
 
     const CSS = `
@@ -44,6 +45,40 @@
 #${MENU} .ttmt-check { flex: 0 0 14px; width: 14px; opacity: 0; color: rgb(0, 98, 204); }
 #${MENU} .ttmt-item.ttmt-current { font-weight: 600; background-color: rgba(116, 116, 128, .08); }
 #${MENU} .ttmt-item.ttmt-current .ttmt-check { opacity: 1; }
+#${MENU} .ttmt-preset-row { display: flex; align-items: center; gap: 8px; padding: 3px 5px 7px; }
+#${MENU} .ttmt-preset-row > .ttmt-head { flex: 0 0 auto; padding: 0; }
+#${MENU} .ttmt-preset-btn {
+    position: relative; flex: 1 1 auto; min-width: 0; width: 100%; height: 30px;
+    display: flex; align-items: center; padding: 0 24px 0 9px; box-sizing: border-box;
+    border: 1px solid rgba(0, 0, 0, .12); border-radius: 8px;
+    background-color: rgba(255, 255, 255, .85); color: inherit;
+    font-family: inherit; font-size: 12.5px; line-height: 1; text-align: left;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+#${MENU} .ttmt-preset-btn > .ttmt-preset-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#${MENU} .ttmt-preset-btn > i {
+    position: absolute; right: 10px; top: 50%; width: 6px; height: 6px;
+    border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+    transform: translateY(-70%) rotate(45deg); opacity: .45; transition: transform .15s ease;
+}
+#${MENU} .ttmt-preset-btn.ttmt-open > i { transform: translateY(-30%) rotate(225deg); }
+#${PICKER} {
+    position: fixed; z-index: 30001; box-sizing: border-box;
+    padding: 4px; border-radius: 10px; overflow-y: auto; overscroll-behavior: contain;
+    background-color: rgba(250, 250, 252, .96); color: rgba(0, 0, 0, .88);
+    box-shadow: rgba(0,0,0,.1) 0 0 0 .5px inset, rgba(255,255,255,.7) 0 1px 0 0 inset, rgba(0,0,0,.16) 0 10px 30px 0, rgba(0,0,0,.08) 0 4px 12px 0;
+    -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+    font-size: 13px;
+}
+#${PICKER} .ttmt-pick {
+    display: flex; align-items: center; gap: 7px; padding: 7px 9px; border-radius: 7px;
+    cursor: pointer; word-break: break-all; -webkit-tap-highlight-color: transparent;
+}
+#${PICKER} .ttmt-pick:hover { background-color: rgba(116, 116, 128, .12); }
+#${PICKER} .ttmt-pick.ttmt-current { font-weight: 600; background-color: rgba(116, 116, 128, .08); }
+#${PICKER} .ttmt-pick > span { min-width: 0; }
+#${PICKER} .ttmt-check { flex: 0 0 14px; width: 14px; opacity: 0; color: rgb(0, 98, 204); }
+#${PICKER} .ttmt-pick.ttmt-current .ttmt-check { opacity: 1; }
 #${MENU} .ttmt-efforts { display: flex; gap: 3px; padding: 0 5px 6px; }
 #${MENU} .ttmt-effort {
     flex: 1 1 0; min-width: 0; padding: 7px 0; border-radius: 7px; text-align: center;
@@ -58,6 +93,9 @@ body.dark #${CHIP} .ttmt-chip-effort { background-color: rgba(255,255,255,.14); 
 body.dark #${MENU} { background-color: rgba(32,32,38,.95); color: rgba(255,255,255,.92); }
 body.dark #${MENU} .ttmt-head { color: rgba(255,255,255,.55); }
 body.dark #${MENU} .ttmt-item:hover { background-color: rgba(255,255,255,.1); }
+body.dark #${MENU} .ttmt-preset-btn { border-color: rgba(255,255,255,.18); background-color: rgba(255,255,255,.08); }
+body.dark #${PICKER} { background-color: rgba(32,32,38,.97); color: rgba(255,255,255,.92); }
+body.dark #${PICKER} .ttmt-pick:hover { background-color: rgba(255,255,255,.1); }
 body.dark #${MENU} .ttmt-effort { background-color: rgba(255,255,255,.08); }
 body.dark #${MENU} .ttmt-effort.ttmt-on { background-color: rgba(10, 132, 255, .22); color: rgb(10, 132, 255); }
 body.dark #${MENU} .ttmt-sep { background-color: rgba(255,255,255,.14); }
@@ -129,6 +167,12 @@ body.dark #${MENU} .ttmt-sep { background-color: rgba(255,255,255,.14); }
     const currentValue = () => realSelect()?.value ?? '';
     const currentPresetValue = () => presetSelect()?.value ?? '';
 
+    function presetLabel() {
+        const sel = presetSelect();
+        if (!sel || sel.selectedIndex < 0) return '';
+        return sel.options[sel.selectedIndex].text.trim();
+    }
+
     function syncChip() {
         const chip = document.getElementById(CHIP);
         if (!chip) return;
@@ -138,8 +182,7 @@ body.dark #${MENU} .ttmt-sep { background-color: rgba(255,255,255,.14); }
         const label = chip.querySelector('.ttmt-chip-label');
         if (label && label.textContent !== text) label.textContent = text;
 
-        const presetSel = presetSelect();
-        const presetName = presetSel?.selectedIndex >= 0 ? presetSel.options[presetSel.selectedIndex].text.trim() : '';
+        const presetName = presetLabel();
         const base = current ? `当前模型目标：${current.label}` : '选择模型目标';
         const title = presetName ? `${base}　预设：${presetName}` : base;
         if (chip.title !== title) chip.title = title;
@@ -184,8 +227,23 @@ body.dark #${MENU} .ttmt-sep { background-color: rgba(255,255,255,.14); }
     }
 
     let cleanup = null;
+    let pickerCleanup = null;
+    let pickerBtn = null;
+
+    function closePicker() {
+        document.getElementById(PICKER)?.remove();
+        if (pickerCleanup) {
+            document.removeEventListener('pointerdown', pickerCleanup.outside, true);
+            document.removeEventListener('keydown', pickerCleanup.key, true);
+            window.removeEventListener('scroll', pickerCleanup.scroll, true);
+            pickerCleanup = null;
+        }
+        if (pickerBtn) pickerBtn.classList.remove('ttmt-open');
+        pickerBtn = null;
+    }
 
     function closeMenu() {
+        closePicker();
         document.getElementById(MENU)?.remove();
         if (cleanup) {
             document.removeEventListener('pointerdown', cleanup.outside, true);
@@ -193,6 +251,83 @@ body.dark #${MENU} .ttmt-sep { background-color: rgba(255,255,255,.14); }
             window.removeEventListener('resize', cleanup.viewport);
             cleanup = null;
         }
+    }
+
+    function placePicker(picker, btn) {
+        const r = btn.getBoundingClientRect();
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+
+        const width = Math.min(Math.round(r.width), vw - 16);
+        const below = vh - r.bottom - 8;
+        const above = r.top - 8;
+        const useBelow = below >= 140 || below >= above;
+        picker.style.width = `${width}px`;
+        picker.style.maxHeight = `${Math.max(96, Math.min(260, useBelow ? below : above))}px`;
+
+        const h = picker.offsetHeight;
+        const left = Math.min(Math.max(8, r.left), Math.max(8, vw - width - 8));
+        const top = useBelow ? r.bottom + 4 : Math.max(8, r.top - h - 4);
+        picker.style.left = `${Math.round(left)}px`;
+        picker.style.top = `${Math.round(top)}px`;
+    }
+
+    function openPicker(btn) {
+        closePicker();
+        const items = presetOptions();
+        if (!items.length) return;
+
+        const picker = document.createElement('div');
+        picker.id = PICKER;
+        const cur = currentPresetValue();
+
+        for (const item of items) {
+            const row = document.createElement('div');
+            row.className = 'ttmt-pick' + (item.value === cur ? ' ttmt-current' : '');
+            row.dataset.value = item.value;
+
+            const check = document.createElement('i');
+            check.className = 'ttmt-check fa-solid fa-check';
+
+            const text = document.createElement('span');
+            text.textContent = item.label;
+
+            row.append(check, text);
+            row.addEventListener('click', (evt) => {
+                evt.preventDefault();
+                evt.stopPropagation();
+                if (item.value !== currentPresetValue()) applyPreset(item.value);
+                closePicker();
+            });
+            picker.append(row);
+        }
+
+        document.body.append(picker);
+        placePicker(picker, btn);
+        btn.classList.add('ttmt-open');
+        pickerBtn = btn;
+
+        const outside = (evt) => {
+            const p = document.getElementById(PICKER);
+            if (!p || p.contains(evt.target) || btn.contains(evt.target)) return;
+            closePicker();
+        };
+        const key = (evt) => {
+            if (evt.key !== 'Escape') return;
+            evt.stopPropagation();
+            closePicker();
+        };
+        // 跟随页面滚动重新定位，避免列表跑位
+        const scroll = (evt) => {
+            const p = document.getElementById(PICKER);
+            if (!p || p.contains(evt.target)) return;
+            placePicker(p, btn);
+        };
+
+        document.addEventListener('pointerdown', outside, true);
+        document.addEventListener('keydown', key, true);
+        window.addEventListener('scroll', scroll, true);
+        pickerCleanup = { outside, key, scroll };
     }
 
     function place(menu, chip) {
@@ -255,13 +390,29 @@ body.dark #${MENU} .ttmt-sep { background-color: rgba(255,255,255,.14); }
         menu.id = MENU;
 
         if (presets.length) {
-            menu.append(makeHead(`预设（${presets.length}）`));
-            const currentPreset = currentPresetValue();
-            for (const item of presets) {
-                menu.append(makeRow(item.value, item.label, item.value === currentPreset, (value) => {
-                    if (value !== currentPresetValue()) applyPreset(value);
-                }));
-            }
+            const row = document.createElement('div');
+            row.className = 'ttmt-preset-row';
+            row.append(makeHead('预设'));
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'ttmt-preset-btn';
+            btn.title = presetLabel();
+
+            const name = document.createElement('span');
+            name.className = 'ttmt-preset-name';
+            name.textContent = presetLabel();
+            btn.append(name, document.createElement('i'));
+
+            btn.addEventListener('click', (evt) => {
+                evt.preventDefault();
+                evt.stopPropagation();
+                if (document.getElementById(PICKER)) closePicker();
+                else openPicker(btn);
+            });
+
+            row.append(btn);
+            menu.append(row);
             if (efforts.length || targets.length) menu.append(makeSep());
         }
 
@@ -274,6 +425,7 @@ body.dark #${MENU} .ttmt-sep { background-color: rgba(255,255,255,.14); }
             for (const item of efforts) {
                 const btn = document.createElement('div');
                 btn.className = 'ttmt-effort' + (item.value === effortCur ? ' ttmt-on' : '');
+                btn.dataset.value = item.value;
                 btn.textContent = item.label;
                 btn.title = item.label;
                 btn.addEventListener('click', (evt) => {
@@ -304,6 +456,8 @@ body.dark #${MENU} .ttmt-sep { background-color: rgba(255,255,255,.14); }
         const outside = (evt) => {
             const m = document.getElementById(MENU);
             if (!m || m.contains(evt.target) || chip.contains(evt.target)) return;
+            const p = document.getElementById(PICKER);
+            if (p && p.contains(evt.target)) return;
             closeMenu();
         };
         const key = (evt) => {
@@ -375,18 +529,48 @@ body.dark #${MENU} .ttmt-sep { background-color: rgba(255,255,255,.14); }
 
     function onRealChange() {
         syncChip();
+        syncMenu();
+    }
+
+    function syncMenu() {
         const menu = document.getElementById(MENU);
         if (!menu) return;
+
         const current = currentValue();
         for (const row of menu.querySelectorAll('.ttmt-item')) {
             row.classList.toggle('ttmt-current', row.dataset.value === current);
+        }
+
+        const effortCur = effortSelect()?.value;
+        for (const btn of menu.querySelectorAll('.ttmt-effort')) {
+            btn.classList.toggle('ttmt-on', btn.dataset.value === effortCur);
+        }
+
+        const label = presetLabel();
+        const presetBtn = menu.querySelector('.ttmt-preset-btn');
+        if (presetBtn) {
+            const name = presetBtn.querySelector('.ttmt-preset-name');
+            if (name && name.textContent !== label) name.textContent = label;
+            if (presetBtn.title !== label) presetBtn.title = label;
+        }
+
+        const picker = document.getElementById(PICKER);
+        if (picker) {
+            const presetCur = currentPresetValue();
+            for (const row of picker.querySelectorAll('.ttmt-pick')) {
+                row.classList.toggle('ttmt-current', row.dataset.value === presetCur);
+            }
         }
     }
 
     // 预设切换会异步应用整套参数，可能覆盖思考强度，需要延后重新同步
     function syncAfterPresetChange() {
-        setTimeout(syncChip, 80);
-        setTimeout(syncChip, 500);
+        const run = () => {
+            syncChip();
+            syncMenu();
+        };
+        setTimeout(run, 80);
+        setTimeout(run, 500);
     }
 
     let mo = null;
